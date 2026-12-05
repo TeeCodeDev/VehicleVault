@@ -22,6 +22,16 @@ import { LicensePlateBadge } from '../components/LicensePlateBadge.js';
 import { formatLicensePlate } from '../utils/licensePlate.js';
 import { getInspectionTerm } from '../utils/inspectionTerms.js';
 import { ShowcaseGallery } from '../components/showcase/ShowcaseGallery.js';
+import { PRICE_LABEL_KEYS } from '../components/showcase/showcaseConstants.js';
+import { useLanguage } from '../context/LanguageContext.js';
+import type { TranslationKey } from '../i18n/translations.js';
+
+// Transmission labels the server puts into stats.brandstof_transmissie (Dutch) → UI label key.
+const TRANSMISSION_KEYS: Record<string, TranslationKey> = {
+  Handgeschakeld: 'transmissionManual',
+  Automaat: 'transmissionAutomatic',
+  'Semi-automaat / DCT': 'transmissionSemiAuto',
+};
 
 interface CompiledShowcase {
   id: string;
@@ -110,8 +120,7 @@ export const PublicShowcase: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Gallery filters & Lightbox
-  const lang = localStorage.getItem('vv_lang') || 'nl';
+  const { lang, t, translateCategory } = useLanguage();
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   useEffect(() => {
@@ -121,7 +130,7 @@ export const PublicShowcase: React.FC = () => {
       .then(async (res) => {
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.error || 'Verkooppagina niet gevonden');
+          throw new Error(errData.error || t('showcasePublicNotFound'));
         }
         return res.json();
       })
@@ -156,7 +165,7 @@ export const PublicShowcase: React.FC = () => {
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 text-slate-500 font-sans">
         <div className="text-center space-y-3">
           <div className="w-10 h-10 border-3 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-sm font-semibold">Voertuigdossier laden...</p>
+          <p className="text-sm font-semibold">{t('showcasePublicLoading')}</p>
         </div>
       </div>
     );
@@ -169,16 +178,16 @@ export const PublicShowcase: React.FC = () => {
           <div className="w-14 h-14 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center mx-auto">
             <AlertTriangle className="w-7 h-7" />
           </div>
-          <h1 className="text-xl font-bold text-slate-900">Verkooppagina Niet Beschikbaar</h1>
+          <h1 className="text-xl font-bold text-slate-900">{t('showcasePublicUnavailableTitle')}</h1>
           <p className="text-sm text-slate-500">
-            {error || 'Dit voertuigdossier is momenteel niet openbaar actief of de link is verlopen.'}
+            {error || t('showcasePublicUnavailableHint')}
           </p>
           <div className="pt-2">
             <Link
               to="/login"
               className="inline-flex items-center space-x-1.5 text-xs font-bold text-blue-600 hover:text-blue-700"
             >
-              <span>Naar VehicleVault Inloggen</span>
+              <span>{t('showcasePublicLoginLink')}</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -192,6 +201,26 @@ export const PublicShowcase: React.FC = () => {
   const priceFormatted = showcase.asking_price
     ? new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(showcase.asking_price)
     : null;
+
+  const stats = showcase.stats;
+  const inspectionTerm = getInspectionTerm(v.plate_country, lang);
+  const priceLabelKey = PRICE_LABEL_KEYS[showcase.price_label];
+  const priceLabelText = priceLabelKey ? t(priceLabelKey) : showcase.price_label;
+  const plateText = formatLicensePlate(v.license_plate) || '';
+  const isNapLogical =
+    !!stats.nap_oordeel &&
+    stats.nap_oordeel.toLowerCase().includes('logisch') &&
+    !stats.nap_oordeel.toLowerCase().includes('onlogisch');
+  // The server sends 'Origineel Nederlands' or 'Geïmporteerd (in NL geregistreerd)'.
+  const isImport = !!stats.herkomst && stats.herkomst !== 'Origineel Nederlands';
+  const powertrainText = stats.brandstof_transmissie
+    .split(' • ')
+    .map((part) => (TRANSMISSION_KEYS[part] ? t(TRANSMISSION_KEYS[part]) : part))
+    .join(' • ');
+  const powerText =
+    stats.vermogen === 'Fabrieksopgave'
+      ? t('showcasePowerFactorySpec')
+      : stats.vermogen.replace(/\bpk\b/, t('showcasePowerUnit'));
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-900 font-sans selection:bg-blue-600 selection:text-white">
@@ -207,7 +236,7 @@ export const PublicShowcase: React.FC = () => {
                 {showcase.title}
               </h1>
               <p className="text-[11px] text-slate-500 font-medium hidden sm:block">
-                {lang === 'nl' ? 'Voertuiginformatie, Verkoop & Inruil' : 'Vehicle Passport, Sales & Inquiries'}
+                {t('showcasePublicTagline')}
               </p>
             </div>
           </div>
@@ -217,38 +246,38 @@ export const PublicShowcase: React.FC = () => {
               href="#fotos"
               className="hidden md:inline-flex px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-blue-600 hover:bg-slate-100 transition"
             >
-              {lang === 'nl' ? `Foto's (${showcase.photos.length})` : `Photos (${showcase.photos.length})`}
+              {t('showcaseTabPhotos', { count: showcase.photos.length })}
             </a>
             <a
               href="#highlights"
               className="hidden md:inline-flex px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-blue-600 hover:bg-slate-100 transition"
             >
-              Highlights
+              {t('showcaseNavHighlights')}
             </a>
             <a
               href="#specificaties"
               className="hidden md:inline-flex px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-blue-600 hover:bg-slate-100 transition"
             >
-              {lang === 'nl' ? 'Specificaties' : 'Specifications'}
+              {t('showcaseNavSpecs')}
             </a>
             <a
               href="#opties"
               className="hidden md:inline-flex px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-blue-600 hover:bg-slate-100 transition"
             >
-              {lang === 'nl' ? 'Opties' : 'Options'}
+              {t('showcaseNavOptions')}
             </a>
             <a
               href="#historie"
               className="hidden md:inline-flex px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-blue-600 hover:bg-slate-100 transition"
             >
-              {lang === 'nl' ? 'Historie' : 'History'}
+              {t('showcaseNavHistory')}
             </a>
             <a
               href={`/api/public/showcase/${encodeURIComponent(slug || showcase.public_slug)}/export-pdf`}
               target="_blank"
               rel="noopener noreferrer"
               className="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition border border-slate-200 flex items-center space-x-1.5"
-              title={lang === 'nl' ? "Download complete verkoopbrochure als PDF (incl. foto's)" : 'Download sales dossier as PDF'}
+              title={t('showcasePdfTitle')}
             >
               <FileText className="w-3.5 h-3.5 text-blue-600" />
               <span>PDF</span>
@@ -257,7 +286,7 @@ export const PublicShowcase: React.FC = () => {
               href="#contact"
               className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs flex items-center space-x-1.5"
             >
-              <span>{lang === 'nl' ? 'Contact / Bod' : 'Contact / Inquire'}</span>
+              <span>{t('showcaseNavContact')}</span>
             </a>
           </nav>
         </div>
@@ -276,30 +305,28 @@ export const PublicShowcase: React.FC = () => {
             {showcase.price_label !== 'Geen prijs tonen' && showcase.price_label !== 'Geen prijs' && (
               priceFormatted ? (
                 <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-black bg-amber-50 text-amber-900 border border-amber-200 shadow-2xs">
-                  💰 {showcase.price_label}: {priceFormatted}
+                  💰 {priceLabelText}: {priceFormatted}
                 </span>
               ) : showcase.price_label === 'Prijs op aanvraag' ? (
                 <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-black bg-amber-50 text-amber-900 border border-amber-200 shadow-2xs">
-                  💰 Prijs op aanvraag
+                  💰 {t('showcasePriceOnRequest')}
                 </span>
               ) : null
             )}
 
             <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-              🛡️ {lang === 'nl' ? `${getInspectionTerm(v.plate_country, lang).short} t/m ${showcase.stats.apk_vervaldatum}` : `${getInspectionTerm(v.plate_country, lang).short} valid until ${showcase.stats.apk_vervaldatum}`}
+              🛡️ {t('showcaseInspectionValidUntil', { term: inspectionTerm.short, date: stats.apk_vervaldatum })}
             </span>
 
             {/* NAP Tellerstand: alleen tonen als oordeel daadwerkelijk Logisch is (verbergen bij 'Geen oordeel' of onbekend) */}
-            {showcase.stats.nap_oordeel &&
-              showcase.stats.nap_oordeel.toLowerCase().includes('logisch') &&
-              !showcase.stats.nap_oordeel.toLowerCase().includes('onlogisch') && (
-                <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200">
-                  ✓ {lang === 'nl' ? (showcase.stats.nap_oordeel === 'Logisch' ? 'NAP Logisch' : showcase.stats.nap_oordeel) : 'NAP Verified'}
-                </span>
+            {isNapLogical && (
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200">
+                ✓ {t('showcaseNapVerified')}
+              </span>
             )}
 
             <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-purple-50 text-purple-800 border border-purple-200">
-              ⚡ {lang === 'nl' ? `Energielabel ${showcase.stats.energielabel}` : `Energy Rating ${showcase.stats.energielabel}`}
+              ⚡ {t('showcaseEnergyLabel', { label: stats.energielabel })}
             </span>
 
             {showcase.warranty_enabled && showcase.warranty_text && (
@@ -324,80 +351,63 @@ export const PublicShowcase: React.FC = () => {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
             <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-4">
               <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                {lang === 'nl' ? 'Bouwjaar' : 'Model Year'}
+                {t('showcaseStatYear')}
               </span>
-              <span className="text-lg sm:text-xl font-black text-slate-900 mt-0.5 block">{showcase.stats.bouwjaar}</span>
+              <span className="text-lg sm:text-xl font-black text-slate-900 mt-0.5 block">{stats.bouwjaar}</span>
               <span className="text-[11px] text-slate-500 font-medium">
-                {lang === 'nl'
-                  ? (showcase.stats.herkomst || 'Origineel Nederlands')
-                  : (showcase.stats.herkomst?.toLowerCase().includes('import') ? 'Imported (NL Registered)' : 'Original NL Market')}
+                {t(isImport ? 'showcaseOriginImport' : 'showcaseOriginNl')}
               </span>
             </div>
 
             <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-4">
               <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                {lang === 'nl' ? 'Kilometerstand' : 'Odometer'}
+                {t('odometer')}
               </span>
               <span
                 className="text-lg sm:text-xl font-black text-slate-900 mt-0.5 block font-mono"
-                title={lang === 'nl' ? 'Actuele tellerstand (loopt licht op door dagelijks gebruik)' : 'Current odometer (may increase slightly due to occasional driving)'}
+                title={t('showcaseOdometerTitle')}
               >
                 {v.current_odometer.toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-US')} km
-                <span className="text-amber-500 font-bold ml-0.5 cursor-help" title={lang === 'nl' ? '* Loopt licht op door dagelijks gebruik' : '* May increase slightly with use'}>*</span>
+                <span className="text-amber-500 font-bold ml-0.5 cursor-help" title={t('showcaseOdometerAsteriskTitle')}>*</span>
               </span>
               <span className="text-[11px] text-slate-500 font-medium">
-                {showcase.stats.nap_oordeel &&
-                showcase.stats.nap_oordeel.toLowerCase().includes('logisch') &&
-                !showcase.stats.nap_oordeel.toLowerCase().includes('onlogisch')
-                  ? (lang === 'nl' ? 'NAP Logisch' : 'Verified Mileage')
-                  : (lang === 'nl' ? 'Geregistreerd' : 'Documented')}
+                {t(isNapLogical ? 'showcaseMileageVerified' : 'showcaseMileageDocumented')}
               </span>
             </div>
 
             <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-4">
               <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                {lang === 'nl' ? 'Aandrijving' : 'Powertrain'}
+                {t('showcaseStatPowertrain')}
               </span>
               <span className="text-base sm:text-lg font-black text-slate-900 mt-0.5 block truncate">
-                {lang === 'nl'
-                  ? showcase.stats.brandstof_transmissie
-                  : (showcase.title.includes('DSG') || showcase.vehicle.name.includes('DSG')
-                      ? 'Petrol 7-Speed DSG'
-                      : showcase.stats.brandstof_transmissie
-                          .replace('Handgeschakeld', 'Manual')
-                          .replace('Automaat', 'Automatic DSG')
-                          .replace('Benzine', 'Petrol'))}
+                {powertrainText}
               </span>
               <span className="text-[11px] text-slate-500 font-medium">
-                {lang === 'nl' ? 'Zuinig & betrouwbaar' : 'Responsive & efficient'}
+                {t('showcasePowertrainHint')}
               </span>
             </div>
 
             <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-4">
               <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                {lang === 'nl' ? 'Vermogen' : 'Power'}
+                {t('showcaseStatPower')}
               </span>
               <span className="text-base sm:text-lg font-black text-slate-900 mt-0.5 block">
-                {lang === 'nl'
-                  ? showcase.stats.vermogen
-                  : (showcase.stats.vermogen === 'Petrol' || showcase.stats.vermogen === 'Benzine'
-                      ? '245 HP (180 kW)'
-                      : showcase.stats.vermogen.replace('pk', 'HP'))}
+                {powerText}
               </span>
               <span className="text-[11px] text-slate-500 font-medium">
-                {lang === 'nl' ? 'Motorvermogen' : 'Engine output'}
+                {t('showcasePowerHint')}
               </span>
             </div>
 
             <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-4 col-span-2 sm:col-span-1">
               <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                {lang === 'nl' ? 'APK Vervaldatum' : 'APK Inspection'}
+                {inspectionTerm.dateLabel}
               </span>
               <span className="text-base sm:text-lg font-black text-slate-900 mt-0.5 block text-emerald-700">
-                {showcase.stats.apk_vervaldatum}
+                {stats.apk_vervaldatum}
               </span>
               <span className="text-[11px] text-slate-500 font-medium">
-                {lang === 'nl' ? 'Gekeurd & veilig' : 'Inspected & valid'}
+                {t('showcaseInspectionHint')}
               </span>
             </div>
           </div>
@@ -406,9 +416,7 @@ export const PublicShowcase: React.FC = () => {
           <div className="mt-2 text-[11px] text-slate-400 flex items-center space-x-1.5 italic">
             <span className="text-amber-500 font-bold not-italic">*</span>
             <span>
-              {lang === 'nl'
-                ? 'Actuele tellerstand; Loopt door dagelijks gebruik van het voertuig nog op.'
-                : 'Current odometer reading; increases due to daily vehicle use.'}
+              {t('showcaseOdometerNote')}
             </span>
           </div>
         </div>
@@ -420,15 +428,13 @@ export const PublicShowcase: React.FC = () => {
           <div className="max-w-7xl mx-auto px-4 sm:px-6">
             <div className="mb-8">
               <span className="text-xs font-black uppercase tracking-widest text-blue-600 block mb-1">
-                {lang === 'nl' ? 'Voordelen & Staat' : 'Features & Condition'}
+                {t('showcaseHighlightsKicker')}
               </span>
               <h3 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                {lang === 'nl' ? 'Belangrijkste Pluspunten' : 'Key Vehicle Highlights'}
+                {t('showcaseHighlightsTitle')}
               </h3>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                {lang === 'nl'
-                  ? 'Kort samengevat waarom dit voertuig een betrouwbare aankoop of inruil is.'
-                  : 'Comprehensive overview of key vehicle features and ownership history.'}
+                {t('showcaseHighlightsHint')}
               </p>
             </div>
 
@@ -448,7 +454,7 @@ export const PublicShowcase: React.FC = () => {
                       <ShieldCheck className="w-5 h-5" />
                     </div>
                     <h4 className="text-base font-extrabold text-slate-900 mb-1">
-                      {lang === 'nl' ? 'Garantie' : 'Warranty'}
+                      {t('showcaseWarranty')}
                     </h4>
                     <p className="text-xs text-slate-700 leading-relaxed font-medium">{showcase.warranty_text}</p>
                   </div>
@@ -478,21 +484,18 @@ export const PublicShowcase: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="mb-6">
             <span className="text-xs font-black uppercase tracking-widest text-blue-600 block mb-1">
-              {lang === 'nl' ? 'Fotoreportage' : 'Photo Gallery'}
+              {t('showcaseGalleryKicker')}
             </span>
             <h3 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              {lang === 'nl' ? `Foto's & Details (${showcase.photos.length})` : `Photos & Details (${showcase.photos.length})`}
+              {t('showcaseGalleryTitle', { count: showcase.photos.length })}
             </h3>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              {lang === 'nl'
-                ? 'Schakel tussen de grote showroom-weergave of het overzichtsraster. Klik op een foto voor ware grootte.'
-                : 'Switch between the large showroom stage or grid overview. Click any photo for full resolution.'}
+              {t('showcaseGalleryHint')}
             </p>
           </div>
 
           <ShowcaseGallery
             photos={showcase.photos}
-            lang={lang}
             onOpenLightbox={(idx) => setLightboxIndex(idx)}
           />
         </div>
@@ -504,13 +507,13 @@ export const PublicShowcase: React.FC = () => {
           <div className="max-w-7xl mx-auto px-4 sm:px-6">
             <div className="mb-8">
               <span className="text-xs font-black uppercase tracking-widest text-blue-600 block mb-1">
-                Specificaties & Voertuigdata
+                {t('showcaseSpecsKicker')}
               </span>
               <h3 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                Technische Specificaties
+                {t('showcaseSpecsTitle')}
               </h3>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Officiële RDW-kentekengegevens gecombineerd met fabrieks- en voertuigspecificaties.
+                {t('showcaseSpecsHint')}
               </p>
             </div>
 
@@ -519,7 +522,7 @@ export const PublicShowcase: React.FC = () => {
               <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
                 <h4 className="text-sm font-extrabold text-slate-900 pb-3 mb-3 border-b border-slate-100 flex items-center space-x-2">
                   <FileText className="w-4 h-4 text-blue-600" />
-                  <span>Basis & Registratie</span>
+                  <span>{t('showcaseSpecsBasis')}</span>
                 </h4>
                 <div className="space-y-2 text-xs">
                   {showcase.specs.basis.map((item, idx) => (
@@ -535,7 +538,7 @@ export const PublicShowcase: React.FC = () => {
               <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
                 <h4 className="text-sm font-extrabold text-slate-900 pb-3 mb-3 border-b border-slate-100 flex items-center space-x-2">
                   <Cpu className="w-4 h-4 text-blue-600" />
-                  <span>Motor & Aandrijving</span>
+                  <span>{t('showcaseSpecsMotor')}</span>
                 </h4>
                 <div className="space-y-2 text-xs">
                   {showcase.specs.motor.map((item, idx) => (
@@ -551,7 +554,7 @@ export const PublicShowcase: React.FC = () => {
               <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
                 <h4 className="text-sm font-extrabold text-slate-900 pb-3 mb-3 border-b border-slate-100 flex items-center space-x-2">
                   <Layers className="w-4 h-4 text-blue-600" />
-                  <span>Milieu, Verbruik & Maten</span>
+                  <span>{t('showcaseSpecsEnvironment')}</span>
                 </h4>
                 <div className="space-y-2 text-xs">
                   {showcase.specs.milieu.map((item, idx) => (
@@ -573,13 +576,13 @@ export const PublicShowcase: React.FC = () => {
           <div className="max-w-7xl mx-auto px-4 sm:px-6">
             <div className="mb-8">
               <span className="text-xs font-black uppercase tracking-widest text-blue-600 block mb-1">
-                Uitrustingsniveau
+                {t('showcaseOptionsKicker')}
               </span>
               <h3 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                Opties & Accessoires
+                {t('showcaseOptionsSectionTitle')}
               </h3>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Compleet overzicht van alle aanwezige fabrieksopties en comfortvoorzieningen.
+                {t('showcaseOptionsSectionHint')}
               </p>
             </div>
 
@@ -609,13 +612,13 @@ export const PublicShowcase: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
           <div>
             <span className="text-xs font-black uppercase tracking-widest text-blue-600 block mb-1">
-              Onderhoud & Transparantie
+              {t('showcaseHistoryKicker')}
             </span>
             <h3 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              Staat van het Voertuig & Historie
+              {t('showcaseHistoryTitle')}
             </h3>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Eerlijke en transparante informatie voor een betrouwbaar inruilvoorstel of particuliere aankoop.
+              {t('showcaseHistoryHint')}
             </p>
           </div>
 
@@ -623,7 +626,7 @@ export const PublicShowcase: React.FC = () => {
           <div className="bg-white border-l-4 border-l-blue-600 border border-slate-200 rounded-2xl p-6 shadow-xs">
             <h4 className="text-base font-extrabold text-slate-900 mb-2 flex items-center space-x-2">
               <ShieldCheck className="w-5 h-5 text-blue-600" />
-              <span>Onderhoudshistorie & Staat ter Inzage</span>
+              <span>{t('showcaseTransparencyTitle')}</span>
             </h4>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-medium whitespace-pre-line">
               {showcase.transparency_notes}
@@ -635,17 +638,17 @@ export const PublicShowcase: React.FC = () => {
             <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs overflow-hidden">
               <h4 className="text-sm font-extrabold text-slate-900 mb-4 flex items-center space-x-2">
                 <Wrench className="w-4 h-4 text-blue-600" />
-                <span>Geregistreerde Onderhoudsbeurten</span>
+                <span>{t('showcaseMaintenanceRecords')}</span>
               </h4>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-400 uppercase text-[10px] tracking-wider font-bold">
-                      <th className="pb-3">Datum</th>
-                      <th className="pb-3">Km-stand</th>
-                      <th className="pb-3">Categorie</th>
-                      <th className="pb-3">Omschrijving</th>
-                      <th className="pb-3 text-right">Factuur</th>
+                      <th className="pb-3">{t('date')}</th>
+                      <th className="pb-3">{t('odometer')}</th>
+                      <th className="pb-3">{t('showcaseColCategory')}</th>
+                      <th className="pb-3">{t('showcaseColDescription')}</th>
+                      <th className="pb-3 text-right">{t('invoice')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -655,7 +658,7 @@ export const PublicShowcase: React.FC = () => {
                         <td className="py-2.5 font-bold font-mono text-slate-900">{r.odometer.toLocaleString('nl-NL')} km</td>
                         <td className="py-2.5">
                           <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-bold text-[10px]">
-                            {r.category}
+                            {translateCategory(r.category)}
                           </span>
                         </td>
                         <td className="py-2.5 text-slate-600 font-medium">{r.description || '—'}</td>
@@ -663,7 +666,7 @@ export const PublicShowcase: React.FC = () => {
                           {r.has_invoice ? (
                             <span className="text-emerald-600 font-bold text-[11px] inline-flex items-center space-x-1">
                               <Check className="w-3.5 h-3.5" />
-                              <span>Aanwezig</span>
+                              <span>{t('showcaseInvoicePresent')}</span>
                             </span>
                           ) : (
                             <span className="text-slate-400">—</span>
@@ -681,7 +684,7 @@ export const PublicShowcase: React.FC = () => {
           {showcase.show_tire_status && showcase.tires && (
             <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
               <h4 className="text-sm font-extrabold text-slate-900 mb-2">
-                🛞 Gemonteerde Bandenset
+                🛞 {t('showcaseMountedTires')}
               </h4>
               <p className="text-xs text-slate-600 font-medium mb-4">
                 <strong>{showcase.tires.name}</strong> ({showcase.tires.season}
@@ -691,25 +694,25 @@ export const PublicShowcase: React.FC = () => {
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
-                  <span className="text-[10px] font-bold text-slate-400 block uppercase">Linksvoor</span>
+                  <span className="text-[10px] font-bold text-slate-400 block uppercase">{t('showcaseTireFrontLeft')}</span>
                   <span className="text-base font-black text-emerald-600 font-mono">
                     {showcase.tires.tread_depth_fl ? `${showcase.tires.tread_depth_fl} mm` : '—'}
                   </span>
                 </div>
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
-                  <span className="text-[10px] font-bold text-slate-400 block uppercase">Rechtsvoor</span>
+                  <span className="text-[10px] font-bold text-slate-400 block uppercase">{t('showcaseTireFrontRight')}</span>
                   <span className="text-base font-black text-emerald-600 font-mono">
                     {showcase.tires.tread_depth_fr ? `${showcase.tires.tread_depth_fr} mm` : '—'}
                   </span>
                 </div>
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
-                  <span className="text-[10px] font-bold text-slate-400 block uppercase">Linksachter</span>
+                  <span className="text-[10px] font-bold text-slate-400 block uppercase">{t('showcaseTireRearLeft')}</span>
                   <span className="text-base font-black text-emerald-600 font-mono">
                     {showcase.tires.tread_depth_rl ? `${showcase.tires.tread_depth_rl} mm` : '—'}
                   </span>
                 </div>
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
-                  <span className="text-[10px] font-bold text-slate-400 block uppercase">Rechtsachter</span>
+                  <span className="text-[10px] font-bold text-slate-400 block uppercase">{t('showcaseTireRearRight')}</span>
                   <span className="text-base font-black text-emerald-600 font-mono">
                     {showcase.tires.tread_depth_rr ? `${showcase.tires.tread_depth_rr} mm` : '—'}
                   </span>
@@ -726,23 +729,23 @@ export const PublicShowcase: React.FC = () => {
           <div className="bg-gradient-to-br from-blue-700 via-blue-800 to-indigo-900 rounded-3xl p-8 sm:p-12 text-center text-white shadow-xl space-y-6">
             <div className="max-w-xl mx-auto space-y-2">
               <h3 className="text-2xl sm:text-3xl font-black tracking-tight">
-                Interesse of Bod Uitbrengen?
+                {t('showcaseContactTitle')}
               </h3>
               <p className="text-xs sm:text-sm text-blue-100 font-medium">
-                Neem direct en laagdrempelig contact op voor een bezichtiging, proefrit of inruilvoorstel.
+                {t('showcaseContactHint')}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-3">
               {showcase.contact_whatsapp && (
                 <a
-                  href={`https://wa.me/${showcase.contact_whatsapp.replace(/[^0-9]/g, '')}?text=Hallo,%20ik%20heb%20interesse%20in%20de%20${encodeURIComponent(showcase.title)}%20(${encodeURIComponent(formatLicensePlate(v.license_plate) || '')})`}
+                  href={`https://wa.me/${showcase.contact_whatsapp.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(t('showcaseWhatsappMessage', { title: showcase.title, plate: plateText }))}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-5 py-3 rounded-xl bg-[#25d366] hover:bg-[#20ba5a] text-white font-bold text-xs sm:text-sm inline-flex items-center space-x-2 transition shadow-md hover:scale-105"
                 >
                   <MessageCircle className="w-4 h-4" />
-                  <span>WhatsApp Bericht Sturen</span>
+                  <span>{t('showcaseWhatsappButton')}</span>
                 </a>
               )}
 
@@ -752,17 +755,17 @@ export const PublicShowcase: React.FC = () => {
                   className="px-5 py-3 rounded-xl bg-white text-blue-900 hover:bg-blue-50 font-bold text-xs sm:text-sm inline-flex items-center space-x-2 transition shadow-md hover:scale-105"
                 >
                   <Phone className="w-4 h-4" />
-                  <span>Bellen ({showcase.contact_phone})</span>
+                  <span>{t('showcaseCallButton', { phone: showcase.contact_phone })}</span>
                 </a>
               )}
 
               {showcase.contact_email && (
                 <a
-                  href={`mailto:${showcase.contact_email}?subject=Interesse%20in%20${encodeURIComponent(showcase.title)}%20(${encodeURIComponent(formatLicensePlate(v.license_plate) || '')})`}
+                  href={`mailto:${showcase.contact_email}?subject=${encodeURIComponent(t('showcaseEmailSubject', { title: showcase.title, plate: plateText }))}`}
                   className="px-5 py-3 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-white font-bold text-xs sm:text-sm inline-flex items-center space-x-2 transition hover:scale-105"
                 >
                   <Mail className="w-4 h-4" />
-                  <span>E-mail Sturen</span>
+                  <span>{t('showcaseEmailButton')}</span>
                 </a>
               )}
             </div>
@@ -770,7 +773,7 @@ export const PublicShowcase: React.FC = () => {
             {showcase.contact_location && (
               <p className="text-xs text-blue-200 font-medium flex items-center justify-center space-x-1">
                 <MapPin className="w-3.5 h-3.5" />
-                <span>Bezichtiging mogelijk in regio: <strong>{showcase.contact_location}</strong></span>
+                <span>{t('showcaseViewingRegion')} <strong>{showcase.contact_location}</strong></span>
               </p>
             )}
           </div>
@@ -784,7 +787,7 @@ export const PublicShowcase: React.FC = () => {
             {showcase.title} {v.license_plate ? `(${formatLicensePlate(v.license_plate)})` : ''}
           </p>
           <p className="text-[11px] text-slate-500">
-            Aangemaakt via VehicleVault 2.0 &bull; Alle specificaties zijn met zorg samengesteld en geverifieerd via het RDW-register.
+            {t('showcaseFooterNote')}
           </p>
         </div>
       </footer>
@@ -821,7 +824,7 @@ export const PublicShowcase: React.FC = () => {
 
             <img
               src={`/uploads/vehicles/${showcase.photos[lightboxIndex].file_path}`}
-              alt={showcase.photos[lightboxIndex].title || 'Foto'}
+              alt={showcase.photos[lightboxIndex].title || t('showcaseVehiclePhoto')}
               className="max-h-[75vh] max-w-full object-contain rounded-xl shadow-2xl"
             />
 
@@ -838,7 +841,7 @@ export const PublicShowcase: React.FC = () => {
           {/* Caption */}
           <div className="text-center text-white pb-2" onClick={(e) => e.stopPropagation()}>
             <strong className="text-sm sm:text-base font-bold block">
-              {showcase.photos[lightboxIndex].title || 'Voertuigfoto'}
+              {showcase.photos[lightboxIndex].title || t('showcaseVehiclePhoto')}
             </strong>
             {showcase.photos[lightboxIndex].description && (
               <p className="text-xs text-slate-400 mt-0.5">{showcase.photos[lightboxIndex].description}</p>

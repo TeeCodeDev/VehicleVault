@@ -6,11 +6,13 @@ import {
   LayoutGrid,
   Image as ImageIcon,
 } from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext.js';
+import { PHOTO_CATEGORY_KEYS, type ShowcasePhotoCategory } from './showcaseConstants.js';
 
 export interface ShowcasePhoto {
   id: string;
   file_path: string;
-  category: 'exterieur' | 'interieur' | 'details' | 'gebruikssporen';
+  category: ShowcasePhotoCategory;
   title?: string;
   description?: string;
   sort_order: number;
@@ -19,16 +21,15 @@ export interface ShowcasePhoto {
 
 interface ShowcaseGalleryProps {
   photos: ShowcasePhoto[];
-  lang?: string;
   onOpenLightbox: (index: number) => void;
 }
 
 export const ShowcaseGallery: React.FC<ShowcaseGalleryProps> = ({
   photos,
-  lang = 'nl',
   onOpenLightbox,
 }) => {
-  const [activeCategory, setActiveCategory] = useState<'all' | 'exterieur' | 'interieur' | 'details' | 'gebruikssporen'>('all');
+  const { t } = useLanguage();
+  const [activeCategory, setActiveCategory] = useState<'all' | ShowcasePhotoCategory>('all');
   const [viewMode, setViewMode] = useState<'showroom' | 'grid'>('showroom');
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
 
@@ -53,7 +54,7 @@ export const ShowcaseGallery: React.FC<ShowcaseGalleryProps> = ({
   if (photos.length === 0) {
     return (
       <div className="bg-slate-50 border border-slate-200 rounded-3xl p-12 text-center text-xs text-slate-400">
-        {lang === 'nl' ? "Geen foto's beschikbaar voor dit voertuig." : 'No photos available for this vehicle.'}
+        {t('showcaseGalleryEmpty')}
       </div>
     );
   }
@@ -68,14 +69,7 @@ export const ShowcaseGallery: React.FC<ShowcaseGalleryProps> = ({
             const count = cat === 'all' ? photos.length : photos.filter((p) => p.category === cat).length;
             if (cat === 'gebruikssporen' && count === 0) return null;
 
-            const labels: Record<string, string> = {
-              all: lang === 'nl' ? "Alle foto's" : 'All photos',
-              exterieur: lang === 'nl' ? 'Exterieur' : 'Exterior',
-              interieur: lang === 'nl' ? 'Interieur' : 'Interior',
-              details: lang === 'nl' ? 'Details & Opties' : 'Details & Options',
-              gebruikssporen: lang === 'nl' ? 'Gebruikssporen' : 'Wear & Tear',
-            };
-
+            const label = cat === 'all' ? t('showcaseGalleryAll') : t(PHOTO_CATEGORY_KEYS[cat]);
             const isActive = activeCategory === cat;
 
             return (
@@ -92,7 +86,7 @@ export const ShowcaseGallery: React.FC<ShowcaseGalleryProps> = ({
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
                 }`}
               >
-                {labels[cat]} ({count})
+                {label} ({count})
               </button>
             );
           })}
@@ -108,10 +102,10 @@ export const ShowcaseGallery: React.FC<ShowcaseGalleryProps> = ({
                 ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
                 : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
-            title={lang === 'nl' ? 'Grote showroom-weergave met carrousel' : 'Showroom viewer with filmstrip'}
+            title={t('showcaseViewShowroomTitle')}
           >
             <ImageIcon className="w-3.5 h-3.5" />
-            <span>{lang === 'nl' ? 'Showroom' : 'Showroom'}</span>
+            <span>{t('showcaseViewShowroom')}</span>
           </button>
           <button
             type="button"
@@ -121,17 +115,17 @@ export const ShowcaseGallery: React.FC<ShowcaseGalleryProps> = ({
                 ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
                 : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
-            title={lang === 'nl' ? "Raster met alle foto's" : 'Grid of all photos'}
+            title={t('showcaseViewGridTitle')}
           >
             <LayoutGrid className="w-3.5 h-3.5" />
-            <span>{lang === 'nl' ? 'Raster' : 'Grid'}</span>
+            <span>{t('showcaseViewGrid')}</span>
           </button>
         </div>
       </div>
 
       {filteredPhotos.length === 0 ? (
         <div className="bg-slate-50 border border-slate-200 rounded-2xl p-12 text-center text-xs text-slate-400">
-          {lang === 'nl' ? "Geen foto's in deze categorie." : 'No photos found in this category.'}
+          {t('showcaseGalleryCategoryEmpty')}
         </div>
       ) : viewMode === 'showroom' && activePhoto ? (
         /* Showroom / Cinema Stage Mode */
@@ -150,7 +144,7 @@ export const ShowcaseGallery: React.FC<ShowcaseGalleryProps> = ({
             {/* Crisp High-Fidelity Main Photo */}
             <img
               src={`/uploads/vehicles/${activePhoto.file_path}`}
-              alt={activePhoto.title || 'Voertuigfoto'}
+              alt={activePhoto.title || t('showcaseVehiclePhoto')}
               className="relative z-10 max-h-full max-w-full w-auto h-auto object-contain transition-transform duration-500 group-hover:scale-[1.01]"
             />
 
@@ -161,7 +155,7 @@ export const ShowcaseGallery: React.FC<ShowcaseGalleryProps> = ({
                   type="button"
                   onClick={handlePrev}
                   className="absolute left-3 sm:left-5 z-20 p-2.5 sm:p-3 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md transition shadow-lg hover:scale-105"
-                  title={lang === 'nl' ? 'Vorige foto' : 'Previous photo'}
+                  title={t('showcasePrevPhoto')}
                 >
                   <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
                 </button>
@@ -169,7 +163,7 @@ export const ShowcaseGallery: React.FC<ShowcaseGalleryProps> = ({
                   type="button"
                   onClick={handleNext}
                   className="absolute right-3 sm:right-5 z-20 p-2.5 sm:p-3 rounded-full bg-black/60 hover:bg-black/90 text-white backdrop-blur-md transition shadow-lg hover:scale-105"
-                  title={lang === 'nl' ? 'Volgende foto' : 'Next photo'}
+                  title={t('showcaseNextPhoto')}
                 >
                   <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
                 </button>
@@ -179,7 +173,7 @@ export const ShowcaseGallery: React.FC<ShowcaseGalleryProps> = ({
             {/* Top Bar Badges */}
             <div className="absolute top-3.5 left-3.5 right-3.5 z-20 flex items-center justify-between pointer-events-none">
               <span className="px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider bg-black/70 backdrop-blur-md text-white border border-white/10 shadow-md">
-                {activePhoto.category}
+                {t(PHOTO_CATEGORY_KEYS[activePhoto.category])}
               </span>
               <span className="px-3 py-1 rounded-xl text-xs font-bold bg-black/70 backdrop-blur-md text-white border border-white/10 shadow-md">
                 {selectedPhotoIndex + 1} / {filteredPhotos.length}
@@ -190,7 +184,7 @@ export const ShowcaseGallery: React.FC<ShowcaseGalleryProps> = ({
             <div className="absolute bottom-0 inset-x-0 z-20 p-4 sm:p-5 bg-gradient-to-t from-black/90 via-black/50 to-transparent flex items-end justify-between pointer-events-none">
               <div className="min-w-0 pr-4">
                 <span className="text-white font-extrabold text-sm sm:text-base block truncate drop-shadow-md">
-                  {activePhoto.title && activePhoto.title !== 'Foto' ? activePhoto.title : 'Voertuigfoto'}
+                  {activePhoto.title && activePhoto.title !== 'Foto' ? activePhoto.title : t('showcaseVehiclePhoto')}
                 </span>
                 {activePhoto.description && (
                   <p className="text-white/80 text-xs mt-0.5 line-clamp-1 drop-shadow-sm font-medium">
@@ -200,7 +194,7 @@ export const ShowcaseGallery: React.FC<ShowcaseGalleryProps> = ({
               </div>
               <div className="shrink-0 flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 backdrop-blur-md text-white text-xs font-bold transition shadow-md pointer-events-auto">
                 <Maximize2 className="w-3.5 h-3.5" />
-                <span className="hidden xs:inline">{lang === 'nl' ? 'Volledig scherm' : 'Fullscreen'}</span>
+                <span className="hidden xs:inline">{t('showcaseFullscreen')}</span>
               </div>
             </div>
           </div>
@@ -223,7 +217,7 @@ export const ShowcaseGallery: React.FC<ShowcaseGalleryProps> = ({
                   >
                     <img
                       src={`/uploads/vehicles/${photo.file_path}`}
-                      alt={photo.title || 'Thumbnail'}
+                      alt={photo.title || t('showcaseVehiclePhoto')}
                       className="w-full h-full object-cover"
                       loading="lazy"
                     />
@@ -250,21 +244,21 @@ export const ShowcaseGallery: React.FC<ShowcaseGalleryProps> = ({
                 <div className="aspect-[4/3] bg-slate-900 overflow-hidden relative">
                   <img
                     src={`/uploads/vehicles/${photo.file_path}`}
-                    alt={photo.title || 'Foto'}
+                    alt={photo.title || t('showcaseVehiclePhoto')}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     loading="lazy"
                   />
 
                   {/* Top Right Category Pill */}
                   <span className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-black/60 backdrop-blur-md text-white shadow-xs">
-                    {photo.category}
+                    {t(PHOTO_CATEGORY_KEYS[photo.category])}
                   </span>
 
                   {/* Hover Overlay with Expand Cue */}
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
                     <span className="px-3.5 py-1.5 rounded-xl bg-white/90 text-slate-900 text-xs font-extrabold flex items-center space-x-1.5 shadow-lg transform translate-y-2 group-hover:translate-y-0 transition-transform">
                       <Maximize2 className="w-3.5 h-3.5 text-blue-600" />
-                      <span>{lang === 'nl' ? 'Bekijk foto' : 'View photo'}</span>
+                      <span>{t('showcaseViewPhoto')}</span>
                     </span>
                   </div>
                 </div>
